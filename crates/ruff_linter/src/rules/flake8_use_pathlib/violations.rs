@@ -141,7 +141,7 @@ impl Violation for OsPathSplitext {
 /// ```python
 /// from pathlib import Path
 ///
-/// p = Path("/foo/bar") / "bar" / "qux"
+/// p = Path("/foo/bar") / "baz" / "qux"
 /// ```
 ///
 /// ## References
