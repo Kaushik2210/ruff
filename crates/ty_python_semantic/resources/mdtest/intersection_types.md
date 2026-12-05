@@ -829,8 +829,8 @@ def f(x: ~Child & ~list[Any]):
         reveal_type(x)  # revealed: Never
 ```
 
-Excluding `Callback` also rules out its subclass `TextCallback`. That guarantee still applies
-after excluding a callable with an unknown return type.
+Excluding `Callback` also rules out its subclass `TextCallback`. That guarantee still applies after
+excluding a callable with an unknown return type.
 
 ```py
 from collections.abc import Callable
