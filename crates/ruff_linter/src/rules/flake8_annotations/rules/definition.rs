@@ -634,7 +634,12 @@ pub(crate) fn definition(
     checker: &Checker,
     definition: &Definition,
     visibility: visibility::Visibility,
+    is_overload_impl: bool,
 ) {
+    if is_overload_impl && !checker.is_rule_enabled(Rule::AnyType) {
+        return;
+    }
+
     let Some(function) = definition.as_function_def() else {
         return;
     };
@@ -661,7 +666,10 @@ pub(crate) fn definition(
     // unless configured to suppress ANN* for declarations that are fully untyped.
     let mut diagnostics = Vec::new();
 
-    let is_overridden = visibility::is_override(decorator_list, checker.semantic());
+    let check_any = checker.is_rule_enabled(Rule::AnyType)
+        && !visibility::is_override(decorator_list, checker.semantic());
+    // Overload signatures already provide the annotations for the public interface.
+    let check_missing_annotations = !is_overload_impl;
 
     // If this is a non-static method, skip `cls` or `self`.
     for parameter in parameters.iter_non_variadic_params().skip(usize::from(
@@ -670,7 +678,7 @@ pub(crate) fn definition(
         // ANN401 for dynamically typed parameters
         if let Some(annotation) = parameter.annotation() {
             has_any_typed_arg = true;
-            if checker.is_rule_enabled(Rule::AnyType) && !is_overridden {
+            if check_any {
                 check_dynamically_typed(
                     checker,
                     annotation,
@@ -678,7 +686,7 @@ pub(crate) fn definition(
                     &mut diagnostics,
                 );
             }
-        } else {
+        } else if check_missing_annotations {
             if !(checker.settings().flake8_annotations.suppress_dummy_args
                 && checker
                     .settings()
@@ -702,12 +710,12 @@ pub(crate) fn definition(
         if let Some(expr) = &arg.annotation {
             has_any_typed_arg = true;
             if !checker.settings().flake8_annotations.allow_star_arg_any {
-                if checker.is_rule_enabled(Rule::AnyType) && !is_overridden {
+                if check_any {
                     let name = &arg.name;
                     check_dynamically_typed(checker, expr, || format!("*{name}"), &mut diagnostics);
                 }
             }
-        } else {
+        } else if check_missing_annotations {
             if !(checker.settings().flake8_annotations.suppress_dummy_args
                 && checker.settings().dummy_variable_rgx.is_match(&arg.name))
             {
@@ -728,7 +736,7 @@ pub(crate) fn definition(
         if let Some(expr) = &arg.annotation {
             has_any_typed_arg = true;
             if !checker.settings().flake8_annotations.allow_star_arg_any {
-                if checker.is_rule_enabled(Rule::AnyType) && !is_overridden {
+                if check_any {
                     let name = &arg.name;
                     check_dynamically_typed(
                         checker,
@@ -738,7 +746,7 @@ pub(crate) fn definition(
                     );
                 }
             }
-        } else {
+        } else if check_missing_annotations {
             if !(checker.settings().flake8_annotations.suppress_dummy_args
                 && checker.settings().dummy_variable_rgx.is_match(&arg.name))
             {
@@ -757,18 +765,20 @@ pub(crate) fn definition(
     // ANN201, ANN202, ANN401
     if let Some(expr) = &returns {
         has_typed_return = true;
-        if checker.is_rule_enabled(Rule::AnyType) && !is_overridden {
+        if check_any {
             check_dynamically_typed(checker, expr, || name.to_string(), &mut diagnostics);
         }
-    } else if !(
-        // Allow omission of return annotation if the function only returns `None`
-        // (explicitly or implicitly).
-        checker
-            .settings()
-            .flake8_annotations
-            .suppress_none_returning
-            && is_none_returning(body)
-    ) {
+    } else if check_missing_annotations
+        && !(
+            // Allow omission of return annotation if the function only returns `None`
+            // (explicitly or implicitly).
+            checker
+                .settings()
+                .flake8_annotations
+                .suppress_none_returning
+                && is_none_returning(body)
+        )
+    {
         // ANN206
         if is_method && visibility::is_classmethod(decorator_list, checker.semantic()) {
             if checker.is_rule_enabled(Rule::MissingReturnAnnotationForClassMethod) {

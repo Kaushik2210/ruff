@@ -137,15 +137,19 @@ pub(crate) fn definitions(checker: &mut Checker) {
             // interfaces, without any AST nodes in between. Right now, we
             // only error when traversing definition boundaries (functions,
             // classes, etc.).
-            if !overloaded_name.is_some_and(|overloaded_name| {
+            let is_overload_impl = overloaded_name.is_some_and(|overloaded_name| {
                 flake8_annotations::helpers::is_overload_impl(
                     definition,
                     overloaded_name,
                     &checker.semantic,
                 )
-            }) {
-                flake8_annotations::rules::definition(checker, definition, *visibility);
-            }
+            });
+            flake8_annotations::rules::definition(
+                checker,
+                definition,
+                *visibility,
+                is_overload_impl,
+            );
             overloaded_name =
                 flake8_annotations::helpers::overloaded_name(definition, &checker.semantic);
         }

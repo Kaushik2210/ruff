@@ -101,6 +101,33 @@ error[ANN401]: Dynamically typed expressions (typing.Any) are disallowed in `foo
    |                                                                   ^^^
 ```
 
+## Overload implementations
+
+Report explicit `Any` annotations on the parameter and return value of an overload
+implementation. An implementation with concrete annotations remains valid.
+
+```py
+from typing import Any, overload
+
+
+@overload
+def convert(value: int) -> int: ...
+@overload
+def convert(value: str) -> str: ...
+# error: 20 [any-type] "Dynamically typed expressions (typing.Any) are disallowed in `value`"
+# error: 28 [any-type] "Dynamically typed expressions (typing.Any) are disallowed in `convert`"
+def convert(value: Any) -> Any:
+    return value
+
+
+@overload
+def preserve(value: int) -> int: ...
+@overload
+def preserve(value: str) -> str: ...
+def preserve(value: int | str) -> int | str:
+    return value
+```
+
 ## Quoted annotations with escapes
 
 ```toml
