@@ -2483,10 +2483,7 @@ fn simplify_intersection_pair_impl<'db>(
             }
         }
         IntersectionPolarity::Negative => {
-            return simplify_exclusion_pair(
-                first.is_redundant_with(db, &env, second),
-                second.is_subtype_of(db, &env, first),
-            );
+            return simplify_exclusion_pair(db, &env, first, second);
         }
         IntersectionPolarity::Mixed => {
             // S & ~T = Never if S <: T, and S & ~T = S if S and T are disjoint.
@@ -2501,15 +2498,18 @@ fn simplify_intersection_pair_impl<'db>(
     IntersectionSimplification::Unchanged
 }
 
-/// `~S & ~T` reduces to `~T` if S is redundant with T, and to `~S` if T is a
-/// subtype of S. Preserve the order and priority of the two checks.
-fn simplify_exclusion_pair(
-    first_redundant: bool,
-    second_is_subtype: bool,
+/// `~S & ~T` reduces to `~S` if T is a subtype of S, and to `~T` if S is
+/// a subtype of T. Require the same proof in both directions so reordering
+/// preserves a concrete exclusion alongside a gradual one.
+fn simplify_exclusion_pair<'db>(
+    db: &'db dyn Db,
+    env: &ProgramEnvironment<'db>,
+    first: Type<'db>,
+    second: Type<'db>,
 ) -> IntersectionSimplification {
-    if second_is_subtype {
+    if second.is_subtype_of(db, env, first) {
         IntersectionSimplification::SecondRedundant
-    } else if first_redundant {
+    } else if first.is_subtype_of(db, env, second) {
         IntersectionSimplification::FirstRedundant
     } else {
         IntersectionSimplification::Unchanged
@@ -2593,10 +2593,7 @@ impl ExclusionComparison {
             }
 
             let effect = if batch_nominal_pairs && old.is_nominal_instance() {
-                simplify_exclusion_pair(
-                    old.is_redundant_with_uncached(db, env, new),
-                    new.is_subtype_of(db, env, old),
-                )
+                simplify_exclusion_pair(db, env, old, new)
             } else {
                 simplify_intersection_pair(db, env, old, new, IntersectionPolarity::Negative)
             };
