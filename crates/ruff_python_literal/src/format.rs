@@ -1,6 +1,7 @@
 use itertools::{Itertools, PeekingNext};
 
 use std::error::Error;
+use std::ops::Range;
 use std::str::FromStr;
 
 use crate::Case;
@@ -700,21 +701,47 @@ impl FormatString {
     }
 
     fn parse(text: &str, is_raw: bool) -> Result<Self, FormatParseError> {
-        let mut cur_text: &str = text;
-        let mut parts: Vec<FormatPart> = Vec::new();
+        let mut format_parts = Vec::new();
+        Self::parse_parts(text, is_raw, |part, _| format_parts.push(part))?;
+        Ok(Self { format_parts })
+    }
+
+    /// Return the byte range and index length of each explicitly numbered
+    /// top-level replacement field.
+    pub fn positional_field_ranges(
+        text: &str,
+        is_raw: bool,
+    ) -> Result<Vec<(Range<usize>, usize)>, FormatParseError> {
+        let mut fields = Vec::new();
+        Self::parse_parts(text, is_raw, |part, range| {
+            if let FormatPart::Field { field_name, .. } = part {
+                let index_len = field_name.bytes().take_while(u8::is_ascii_digit).count();
+                if index_len > 0 {
+                    fields.push((range, index_len));
+                }
+            }
+        })?;
+        Ok(fields)
+    }
+
+    fn parse_parts(
+        text: &str,
+        is_raw: bool,
+        mut visit: impl FnMut(FormatPart, Range<usize>),
+    ) -> Result<(), FormatParseError> {
+        let mut cur_text = text;
         while !cur_text.is_empty() {
             // Try to parse both literals and bracketed format parts until we
             // run out of text
-            cur_text = FormatString::parse_literal(cur_text, is_raw)
-                .or_else(|_| FormatString::parse_spec(cur_text, AllowPlaceholderNesting::Yes))
-                .map(|(part, new_text)| {
-                    parts.push(part);
-                    new_text
-                })?;
+            let (part, remaining) = Self::parse_literal(cur_text, is_raw)
+                .or_else(|_| Self::parse_spec(cur_text, AllowPlaceholderNesting::Yes))?;
+            visit(
+                part,
+                text.len() - cur_text.len()..text.len() - remaining.len(),
+            );
+            cur_text = remaining;
         }
-        Ok(FormatString {
-            format_parts: parts,
-        })
+        Ok(())
     }
 }
 

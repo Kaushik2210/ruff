@@ -553,3 +553,91 @@ print(f"{0}".format(1))
 
 "{1}_{0}".format(1, 2, foo=3, bar=4)
 ```
+
+## Adjacent fields and escaped braces
+
+```py
+# snapshot: unnecessary-positional-str-format-indices
+r"{0}{1}".format(1, 2)
+
+# snapshot: unnecessary-positional-str-format-indices
+"{0[{0}{1}]}{1}".format({"{{}}": 7, "{0}{1}": 42}, 9)
+
+# snapshot: unnecessary-positional-str-format-indices
+"{" "{{{{0} {1}".format(1, 2)
+
+# snapshot: unnecessary-positional-str-format-indices
+"{{0}}{1!r}{0:02}".format(1, 2)
+
+# snapshot: unnecessary-positional-str-format-indices
+"\x7b0\x7d{1}".format(1, 2)
+```
+
+```snapshot
+error[UP030]: Use implicit references for positional format fields
+ --> src/mdtest_snippet.py:2:1
+  |
+2 | r"{0}{1}".format(1, 2)
+  | ^^^^^^^^^^^^^^^^^^^^^^
+help: Remove explicit positional indices
+  |
+1 | # snapshot: unnecessary-positional-str-format-indices
+  - r"{0}{1}".format(1, 2)
+2 + r"{}{}".format(1, 2)
+3 |
+  |
+note: This is an unsafe fix and may change runtime behavior
+
+
+error[UP030]: Use implicit references for positional format fields
+ --> src/mdtest_snippet.py:5:1
+  |
+5 | "{0[{0}{1}]}{1}".format({"{{}}": 7, "{0}{1}": 42}, 9)
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: Remove explicit positional indices
+  |
+4 | # snapshot: unnecessary-positional-str-format-indices
+  - "{0[{0}{1}]}{1}".format({"{{}}": 7, "{0}{1}": 42}, 9)
+5 + "{[{0}{1}]}{}".format({"{{}}": 7, "{0}{1}": 42}, 9)
+6 |
+  |
+note: This is an unsafe fix and may change runtime behavior
+
+
+error[UP030]: Use implicit references for positional format fields
+ --> src/mdtest_snippet.py:8:1
+  |
+8 | "{" "{{{{0} {1}".format(1, 2)
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: Remove explicit positional indices
+  |
+7 | # snapshot: unnecessary-positional-str-format-indices
+  - "{" "{{{{0} {1}".format(1, 2)
+8 + "{" "{{{{} {}".format(1, 2)
+9 |
+  |
+note: This is an unsafe fix and may change runtime behavior
+
+
+error[UP030]: Use implicit references for positional format fields
+  --> src/mdtest_snippet.py:11:1
+   |
+11 | "{{0}}{1!r}{0:02}".format(1, 2)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: Remove explicit positional indices
+   |
+10 | # snapshot: unnecessary-positional-str-format-indices
+   - "{{0}}{1!r}{0:02}".format(1, 2)
+11 + "{{0}}{!r}{:02}".format(2, 1)
+12 |
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+
+error[UP030]: Use implicit references for positional format fields
+  --> src/mdtest_snippet.py:14:1
+   |
+14 | "\x7b0\x7d{1}".format(1, 2)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: Remove explicit positional indices
+```
